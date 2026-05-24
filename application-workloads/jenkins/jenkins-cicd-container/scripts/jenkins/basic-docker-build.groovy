@@ -2,7 +2,7 @@ node {
     def built_img = ''
     def taggedImageName = ''
     stage('Checkout git repo') {
-      git branch: 'master', url: params.GIT_REPO
+      git branch: 'main', url: params.GIT_REPO
     }
     stage('Build Docker image') {
       built_img = docker.build(params.DOCKER_REPOSITORY + ":${env.BUILD_NUMBER}", './application-workloads/jenkins/jenkins-cicd-container/')

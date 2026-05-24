@@ -78,17 +78,17 @@
     },
     "kubernetesVersion": {
       "type": "string",
-      "defaultValue": "1.29.0",
+      "defaultValue": "1.35.4",
       "metadata": { "description": "Kubernetes version." }
     },
     "gitRepository": {
       "type": "string",
-      "defaultValue": "https://github.com/Azure/azure-quickstart-templates",
+      "defaultValue": "https://github.com/aeff60/jenkins-cicd-azure-aks",
       "metadata": { "description": "Git repository URL with Dockerfile." }
     },
     "_artifactsLocation": {
       "type": "string",
-      "defaultValue": "https://raw.githubusercontent.com/aeff60/azure-quickstart-templates/master/application-workloads/jenkins/jenkins-cicd-container/",
+      "defaultValue": "https://raw.githubusercontent.com/aeff60/jenkins-cicd-azure-aks/main/application-workloads/jenkins/jenkins-cicd-container/",
       "metadata": { "description": "Base URI for artifacts." }
     },
     "_artifactsLocationSasToken": {

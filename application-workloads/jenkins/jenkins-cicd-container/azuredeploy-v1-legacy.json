@@ -120,11 +120,11 @@
       "metadata": {
         "description": "URL to a public git repository that includes a Dockerfile."
       },
-      "defaultValue": "https://github.com/Azure/azure-quickstart-templates"
+      "defaultValue": "https://github.com/aeff60/jenkins-cicd-azure-aks"
     },
     "_artifactsLocation": {
       "type": "string",
-      "defaultValue": "https://raw.githubusercontent.com/Azure/azure-quickstart-templates/master/application-workloads/jenkins/jenkins-cicd-container/",
+      "defaultValue": "https://raw.githubusercontent.com/aeff60/jenkins-cicd-azure-aks/main/application-workloads/jenkins/jenkins-cicd-container/",
       "metadata": {
         "description": "The base URI where artifacts required by this template are located. When the template is deployed using the accompanying scripts, a private location in the subscription will be used and this value will be automatically generated."
       }

@@ -82,7 +82,7 @@ az deployment group create \
 1. ไปที่ [Deploy to Azure](https://portal.azure.com/#create/Microsoft.Template)
 2. Copy URL ของ template:
    ```
-   https://raw.githubusercontent.com/aeff60/azure-quickstart-templates/master/application-workloads/jenkins/jenkins-cicd-container/azuredeploy-v2-latest.json
+   https://raw.githubusercontent.com/aeff60/azure-quickstart-templates/main/application-workloads/jenkins/jenkins-cicd-container/azuredeploy-v2-latest.json
    ```
 3. กรอก parameters ที่จำเป็น
 4. กด **Create**
