@@ -1,0 +1,288 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "spClientId": {
+      "type": "string",
+      "defaultValue": "ef63d11f-df69-4540-8b7e-6dc2008c3885",
+      "metadata": { "description": "Service Principal Client ID." }
+    },
+    "spClientSecret": {
+      "type": "securestring",
+      "metadata": { "description": "Service Principal Client Secret." }
+    },
+    "linuxAdminUsername": {
+      "type": "string",
+      "defaultValue": "azureuser",
+      "metadata": { "description": "VM admin username." }
+    },
+    "linuxAdminPassword": {
+      "type": "securestring",
+      "metadata": { "description": "VM admin password." }
+    },
+    "linuxSSHPublicKey": {
+      "type": "string",
+      "metadata": { "description": "SSH RSA public key." }
+    },
+    "cosmosDbName": {
+      "type": "string",
+      "defaultValue": "cosmos-jenkins-cicd-001",
+      "metadata": { "description": "Name of the CosmosDB account." }
+    },
+    "acrName": {
+      "type": "string",
+      "defaultValue": "acrjenkinscicd001",
+      "metadata": { "description": "Name of the Azure Container Registry." }
+    },
+    "jenkinsDnsPrefix": {
+      "type": "string",
+      "defaultValue": "jenkinscicddns",
+      "metadata": { "description": "DNS prefix for Jenkins Public IP." }
+    },
+    "grafanaDnsPrefix": {
+      "type": "string",
+      "defaultValue": "grafanacicddns",
+      "metadata": { "description": "DNS prefix for Grafana Public IP." }
+    },
+    "grafanaVMSize": {
+      "type": "string",
+      "defaultValue": "Standard_DS2_v2",
+      "metadata": { "description": "Grafana VM size." }
+    },
+    "jenkinsVMSize": {
+      "type": "string",
+      "defaultValue": "Standard_DS2_v2",
+      "metadata": { "description": "Jenkins VM size." }
+    },
+    "kubernetesDnsPrefix": {
+      "type": "string",
+      "defaultValue": "akscicddns",
+      "metadata": { "description": "AKS DNS prefix." }
+    },
+    "kubernetesClusterName": {
+      "type": "string",
+      "defaultValue": "aks-jenkins-cicd",
+      "metadata": { "description": "AKS cluster name." }
+    },
+    "kubernetesAgentCount": {
+      "type": "int",
+      "defaultValue": 1,
+      "minValue": 1,
+      "maxValue": 50,
+      "metadata": { "description": "Number of AKS nodes." }
+    },
+    "kubernetesAgentVMSize": {
+      "type": "string",
+      "defaultValue": "Standard_DS2_v2",
+      "metadata": { "description": "AKS node VM size." }
+    },
+    "kubernetesVersion": {
+      "type": "string",
+      "defaultValue": "1.29.0",
+      "metadata": { "description": "Kubernetes version." }
+    },
+    "gitRepository": {
+      "type": "string",
+      "defaultValue": "https://github.com/Azure/azure-quickstart-templates",
+      "metadata": { "description": "Git repository URL with Dockerfile." }
+    },
+    "_artifactsLocation": {
+      "type": "string",
+      "defaultValue": "https://raw.githubusercontent.com/aeff60/azure-quickstart-templates/master/application-workloads/jenkins/jenkins-cicd-container/",
+      "metadata": { "description": "Base URI for artifacts." }
+    },
+    "_artifactsLocationSasToken": {
+      "type": "securestring",
+      "defaultValue": "",
+      "metadata": { "description": "SAS token for artifacts location." }
+    },
+    "location": {
+      "type": "string",
+      "defaultValue": "[resourceGroup().location]",
+      "metadata": { "description": "Location for all resources." }
+    }
+  },
+  "variables": {
+    "jenkinsVMName": "jenkins",
+    "grafanaVMName": "grafana",
+    "cosmosDbName": "[parameters('cosmosDbName')]",
+    "acrName": "[parameters('acrName')]",
+    "virtualNetworkName": "virtual-network",
+    "subnetName": "default-subnet"
+  },
+  "resources": [
+    {
+      "name": "[variables('acrName')]",
+      "type": "Microsoft.ContainerRegistry/registries",
+      "location": "[parameters('location')]",
+      "apiVersion": "2023-01-01-preview",
+      "sku": { "name": "Basic" },
+      "properties": { "adminUserEnabled": true }
+    },
+    {
+      "comments": "FIX: apiVersion ใหม่ + เพิ่ม capabilities EnableMongo + เพิ่ม consistencyPolicy",
+      "apiVersion": "2023-04-15",
+      "kind": "MongoDB",
+      "type": "Microsoft.DocumentDb/databaseAccounts",
+      "name": "[variables('cosmosDbName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "databaseAccountOfferType": "Standard",
+        "kind": "MongoDB",
+        "capabilities": [
+          { "name": "EnableMongo" }
+        ],
+        "consistencyPolicy": {
+          "defaultConsistencyLevel": "Session"
+        },
+        "locations": [
+          {
+            "locationName": "[parameters('location')]",
+            "failoverPriority": 0,
+            "isZoneRedundant": false
+          }
+        ],
+        "apiProperties": {
+          "serverVersion": "4.2"
+        }
+      }
+    },
+    {
+      "apiVersion": "2022-07-01",
+      "type": "Microsoft.Network/virtualNetworks",
+      "name": "[variables('virtualNetworkName')]",
+      "location": "[parameters('location')]",
+      "properties": {
+        "addressSpace": { "addressPrefixes": ["10.0.0.0/16"] },
+        "subnets": [
+          {
+            "name": "[variables('subnetName')]",
+            "properties": { "addressPrefix": "10.0.0.0/24" }
+          }
+        ]
+      }
+    },
+    {
+      "apiVersion": "2022-09-01",
+      "name": "jenkinsDeployment",
+      "type": "Microsoft.Resources/deployments",
+      "dependsOn": [
+        "[resourceId('Microsoft.ContainerRegistry/registries', variables('acrName'))]",
+        "[resourceId('Microsoft.Network/virtualNetworks', variables('virtualNetworkName'))]",
+        "[resourceId('Microsoft.DocumentDb/databaseAccounts', variables('cosmosDbName'))]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "templateLink": {
+          "uri": "[uri(parameters('_artifactsLocation'), concat('nested/jenkins.json', parameters('_artifactsLocationSasToken')))]",
+          "contentVersion": "1.0.0.0"
+        },
+        "parameters": {
+          "jenkinsVMName":              { "value": "[variables('jenkinsVMName')]" },
+          "jenkinsVMSize":              { "value": "[parameters('jenkinsVMSize')]" },
+          "spClientId":                 { "value": "[parameters('spClientId')]" },
+          "spClientSecret":             { "value": "[parameters('spClientSecret')]" },
+          "linuxAdminUsername":         { "value": "[parameters('linuxAdminUsername')]" },
+          "linuxAdminPassword":         { "value": "[parameters('linuxAdminPassword')]" },
+          "dnsPrefix":                  { "value": "[parameters('jenkinsDnsPrefix')]" },
+          "subnetId":                   { "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', variables('virtualNetworkName'), variables('subnetName'))]" },
+          "gitRepository":              { "value": "[parameters('gitRepository')]" },
+          "acrServer":                  { "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', variables('acrName'))).loginServer]" },
+          "acrUsername":                { "value": "[listCredentials(resourceId('Microsoft.ContainerRegistry/registries', variables('acrName')), '2023-01-01-preview').username]" },
+          "acrPassword":                { "value": "[listCredentials(resourceId('Microsoft.ContainerRegistry/registries', variables('acrName')), '2023-01-01-preview').passwords[0].value]" },
+          "mongoDbURI":                 { "value": "[concat('mongodb://', variables('cosmosDbName'), ':', uriComponent(listKeys(resourceId('Microsoft.DocumentDb/databaseAccounts', variables('cosmosDbName')), '2023-04-15').primaryMasterKey), '@', variables('cosmosDbName'), '.mongo.cosmos.azure.com:10255/?ssl=true&retrywrites=false&maxIdleTimeMS=120000&appName=@', variables('cosmosDbName'), '@')]" },
+          "kubernetesResourceGroupName": { "value": "[resourceGroup().name]" },
+          "kubernetesClusterName":      { "value": "[parameters('kubernetesClusterName')]" },
+          "kubernetesVersion":          { "value": "[parameters('kubernetesVersion')]" },
+          "_artifactsLocation":         { "value": "[parameters('_artifactsLocation')]" },
+          "_artifactsLocationSasToken": { "value": "[parameters('_artifactsLocationSasToken')]" },
+          "location":                   { "value": "[parameters('location')]" }
+        }
+      }
+    },
+    {
+      "apiVersion": "2023-02-01",
+      "type": "Microsoft.ContainerService/managedClusters",
+      "location": "[parameters('location')]",
+      "name": "[parameters('kubernetesClusterName')]",
+      "properties": {
+        "kubernetesVersion": "[parameters('kubernetesVersion')]",
+        "dnsPrefix": "[parameters('kubernetesDnsPrefix')]",
+        "agentPoolProfiles": [
+          {
+            "name": "agentpool",
+            "count": "[parameters('kubernetesAgentCount')]",
+            "vmSize": "[parameters('kubernetesAgentVMSize')]",
+            "osType": "Linux",
+            "mode": "System",
+            "type": "VirtualMachineScaleSets",
+            "osDiskSizeGB": 128
+          }
+        ],
+        "linuxProfile": {
+          "adminUsername": "[parameters('linuxAdminUsername')]",
+          "ssh": {
+            "publicKeys": [{ "keyData": "[parameters('linuxSSHPublicKey')]" }]
+          }
+        },
+        "servicePrincipalProfile": {
+          "clientId": "[parameters('spClientId')]",
+          "secret": "[parameters('spClientSecret')]"
+        }
+      }
+    },
+    {
+      "apiVersion": "2022-09-01",
+      "name": "grafanaDeployment",
+      "type": "Microsoft.Resources/deployments",
+      "dependsOn": [
+        "[resourceId('Microsoft.DocumentDb/databaseAccounts', variables('cosmosDbName'))]",
+        "[resourceId('Microsoft.ContainerService/managedClusters', parameters('kubernetesClusterName'))]"
+      ],
+      "properties": {
+        "mode": "Incremental",
+        "templateLink": {
+          "uri": "[uri(parameters('_artifactsLocation'), concat('nested/grafana.json', parameters('_artifactsLocationSasToken')))]",
+          "contentVersion": "1.0.0.0"
+        },
+        "parameters": {
+          "grafanaVMName":              { "value": "[variables('grafanaVMName')]" },
+          "grafanaVMSize":              { "value": "[parameters('grafanaVMSize')]" },
+          "spClientId":                 { "value": "[parameters('spClientId')]" },
+          "spClientSecret":             { "value": "[parameters('spClientSecret')]" },
+          "linuxAdminUsername":         { "value": "[parameters('linuxAdminUsername')]" },
+          "linuxAdminPassword":         { "value": "[parameters('linuxAdminPassword')]" },
+          "dnsPrefix":                  { "value": "[parameters('grafanaDnsPrefix')]" },
+          "subnetId":                   { "value": "[resourceId('Microsoft.Network/virtualNetworks/subnets', variables('virtualNetworkName'), variables('subnetName'))]" },
+          "cosmosDbName":               { "value": "[parameters('cosmosDbName')]" },
+          "kubernetesClusterName":      { "value": "[parameters('kubernetesClusterName')]" },
+          "_artifactsLocation":         { "value": "[parameters('_artifactsLocation')]" },
+          "_artifactsLocationSasToken": { "value": "[parameters('_artifactsLocationSasToken')]" },
+          "location":                   { "value": "[parameters('location')]" }
+        }
+      }
+    }
+  ],
+  "outputs": {
+    "jenkinsURL": {
+      "type": "string",
+      "value": "[reference('jenkinsDeployment').outputs.jenkinsURL.value]"
+    },
+    "jenkinsSSH": {
+      "type": "string",
+      "value": "[reference('jenkinsDeployment').outputs.jenkinsSSH.value]"
+    },
+    "azureContainerRegistryUrl": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ContainerRegistry/registries', variables('acrName'))).loginServer]"
+    },
+    "kubernetesControlPlaneFQDN": {
+      "type": "string",
+      "value": "[reference(resourceId('Microsoft.ContainerService/managedClusters', parameters('kubernetesClusterName'))).fqdn]"
+    },
+    "grafanaUrl": {
+      "type": "string",
+      "value": "[reference('grafanaDeployment').outputs.grafanaURL.value]"
+    }
+  }
+}
